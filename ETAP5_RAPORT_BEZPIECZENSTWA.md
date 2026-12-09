@@ -122,6 +122,6 @@ Trivy zgłosił ostrzeżenie dotyczące zewnętrznego SBOM. Wyniki należy inter
 
 Usunięto przyczynę B311 i zaktualizowano pakiety związane z czterema CVE. Pozostałe 11 CVE oceniono indywidualnie i objęto ograniczoną czasowo polityką akceptacji ryzyka.
 
-Wyniki lokalne potwierdzają działanie kontroli. Wynik zdalnego przebiegu CI należy zweryfikować po pushu.
+Wyniki lokalne potwierdzają działanie kontroli. Zdalny przebieg GitHub Actions #16, commit bbf071d: SUCCESS. Wszystkie trzy zadania zaliczone. Czas wykonania: 48 sekund. Security Gate: 47 czasowo zaakceptowanych wykryć, 0 blokujących. Raport Trivy zapisano jako artefakt trivy-security-report (53 KB).
 
 Źródła: raporty Bandit, pip-audit i Trivy z 09.12.2026 oraz Debian Security Tracker (odnośniki w tabeli CVE).
