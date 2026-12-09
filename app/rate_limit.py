@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import time
-import random
+import secrets
 
 from flask import current_app, make_response
 from sqlalchemy import case, delete
@@ -62,7 +62,7 @@ def record_attempt(scope, identity, window_seconds):
 
     # Okazjonalne usuwanie wygaslych licznikow.
     # Operacja odbywa sie w tej samej transakcji.
-    if random.randrange(100) == 0:
+    if secrets.randbelow(100) == 0:
         db.session.execute(
             delete(RateLimitBucket).where(
                 RateLimitBucket.reset_at <= now

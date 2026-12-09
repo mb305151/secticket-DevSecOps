@@ -83,13 +83,10 @@ jobs:
           python-version: "3.13"
 
       - name: Zainstaluj narzedzia skanujace
-        run: |
-          python -m pip install \
-            "bandit==1.9.4" \
-            "pip-audit==2.10.1"
+        run: python -m pip install -r requirements-security.txt
 
       - name: SAST - Bandit
-        run: bandit -r app -ll -ii
+        run: bandit -r app
 
       - name: SCA - pip-audit
         run: python -m pip_audit -r requirements.txt
@@ -115,7 +112,8 @@ jobs:
           scan-type: image
           image-ref: secticket:scan
           version: 'v0.74.0'
-          format: table
+          format: json
+          output: trivy-results.json
           scanners: vuln
           vuln-type: os,library
           severity: 'HIGH,CRITICAL'
@@ -124,49 +122,22 @@ jobs:
           trivyignores: .github/trivy/no-exceptions
           cache: 'false'
 
-      - name: Sprawdz zalozenia wyjatkow SQLite
+      - name: Sprawdz zalozenia akceptacji CVE
         run: |
-          docker run --rm -i \
-            --network none \
-            --read-only \
-            --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=1777 \
-            --cap-drop ALL \
-            --security-opt no-new-privileges \
-            -e DATABASE_PATH=/tmp/sqlite-check.db \
-            -e SECRET_KEY=ci-only-dummy-secret \
-            --entrypoint python secticket:scan - <<'PYCODE'
-          import shutil
-          from sqlalchemy import text
-          from app import create_app
-          from app.extensions import db
+          test -f .env || touch .env
+          ./scripts/check-cve-assumptions.sh secticket:scan
 
-          assert shutil.which("sqlite3") is None
+      - name: Testy polityki akceptacji CVE
+        run: python3 scripts/test-cve-policy.py
 
-          app = create_app()
-          with app.app_context():
-              db.create_all()
-              tables = db.session.execute(text(
-                  "SELECT name FROM sqlite_master "
-                  "WHERE type='table' "
-                  "AND upper(sql) LIKE '%USING FTS5%'"
-              )).all()
-              assert not tables, tables
+      - name: Security Gate - indywidualna ocena CVE
+        run: python3 scripts/check-cve-policy.py trivy-results.json
 
-          print("[OK] Zalozenia wyjatkow SQLite zachowane")
-          PYCODE
-
-      - name: Trivy - blokuj niezaakceptowane HIGH i CRITICAL
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Archiwizuj raport Trivy
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          scan-type: image
-          image-ref: secticket:scan
-          version: 'v0.74.0'
-          format: table
-          scanners: vuln
-          vuln-type: os,library
-          severity: 'HIGH,CRITICAL'
-          exit-code: '1'
-          ignore-unfixed: 'false'
-          trivyignores: .trivyignore.yaml
-          skip-setup-trivy: 'true'
-          cache: 'false'
+          name: trivy-security-report
+          path: trivy-results.json
+          retention-days: 30
+          if-no-files-found: warn

@@ -9,6 +9,18 @@ RUN npm run build:css
 
 FROM python:3.13-slim-trixie AS base
 
+# Security updates for installed Debian packages
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libc6 \
+        libc-bin \
+        libssl3t64 \
+        openssl \
+        openssl-provider-legacy \
+        libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
+
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

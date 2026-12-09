@@ -221,7 +221,7 @@ Zadanie testów można powtórzyć lokalnie, jeśli Docker Engine jest uruchomio
 
 Wyniki zadań i logi dostępne są w repozytorium GitHub w zakładce **Actions**. Zielony status oznacza powodzenie danego zadania; czerwony status zawiera log wskazujący krok, który zakończył się błędem.
 
-**Polityka CVE:** Trivy generuje pełny raport wykryć. Osobny krok blokuje niezaakceptowane podatności HIGH/CRITICAL. Wybrane, wcześniej ocenione CVE mają czasowe wyjątki zapisane w `.trivyignore.yaml`, z uzasadnieniem i terminem wygaśnięcia **30 listopada 2026 r.** Nie oznacza to usunięcia tych podatności ani dopuszczenia aplikacji do produkcyjnego wdrożenia w internecie. Nowe CVE spoza wyjątków nadal blokują pipeline. Założenia wyjątków wymagają ponownego przeglądu po zmianie obrazu lub funkcji aplikacji.
+**Polityka CVE:** Trivy skanuje obraz bez aktywnych wyciszeń. Bramka bezpieczeństwa ocenia wykrycia na podstawie `.github/trivy/risk-acceptance.json`. Akceptacja dotyczy konkretnych CVE, pakietów i wersji, wyłącznie w lokalnym środowisku demonstracyjnym. Przegląd: 16.12.2026; wygaśnięcie: 09.01.2027. Nowe wykrycia HIGH/CRITICAL spoza zakresu, dostępne poprawki i naruszenie założeń blokują CI. Akceptacja nie oznacza usunięcia podatności.
 
 **Ograniczenia wersji demonstracyjnej:** aplikacja działa lokalnie przez HTTP; zarządzanie adresami e-mail nie obejmuje potwierdzania ich własności ani wysyłania poczty. Przed publikacją internetową konieczne byłyby dodatkowa konfiguracja HTTPS, przegląd bezpieczeństwa i polityka wdrożenia.
 
@@ -246,8 +246,7 @@ Wyniki zadań i logi dostępne są w repozytorium GitHub w zakładce **Actions**
 - `start.sh` i `test.sh` — skrypty uruchamiania i testowania.
 - `.github/workflows/ci.yml` — pipeline testów i skanów
   bezpieczeństwa.
-- `.trivyignore.yaml` — czasowe wyjątki CVE wraz
-  z uzasadnieniem i terminem wygaśnięcia.
+- `.trivyignore.yaml` — brak aktywnych wyciszeń Trivy.
 
 ## Dokumenty etapu 3
 
@@ -259,6 +258,62 @@ Wyniki zadań i logi dostępne są w repozytorium GitHub w zakładce **Actions**
 
 - `README.md` — opis narzędzia CI, wyzwalaczy workflow i przebiegu pipeline'u.
 - `.github/workflows/ci.yml` — konfiguracja GitHub Actions.
+
+
+## Dokumenty etapu 5
+
+### Kontrola bezpieczeństwa
+
+| Narzędzie | Wersja | Zakres |
+| --- | --- | --- |
+| Bandit | 1.9.4 | Statyczna analiza kodu Python (SAST) |
+| pip-audit | 2.10.1 | Audyt zależności Python (SCA) |
+| Trivy | 0.74.0 | Skan obrazu Docker |
+
+Analizę kodu i zależności uruchamia polecenie:
+
+    ./security.sh
+
+Wymagany jest działający Docker i dostęp do internetu.
+Wersje skanerów Python znajdują się w requirements-security.txt.
+Raporty lokalne zapisywane są poza repozytorium.
+
+Budowanie obrazu do skanowania:
+
+    docker build --pull --target runtime -t secticket:scan .
+
+Testy polityki bezpieczeństwa:
+
+    python3 scripts/test-cve-policy.py
+
+Kontrola założeń akceptacji ryzyka:
+
+    ./scripts/check-cve-assumptions.sh secticket:scan
+
+GitHub Actions wykonuje kontrole przy push, pull request
+oraz ręcznym uruchomieniu workflow. Pełny raport Trivy
+HIGH/CRITICAL jest dostępny jako artefakt przebiegu CI.
+
+Wyniki lokalnej kontroli z 09.12.2026:
+
+- Bandit: 0 wykryć po poprawce B311.
+- pip-audit: 0 znanych podatności.
+- Trivy: redukcja z 56 do 47 wykryć HIGH.
+- Usunięto cztery CVE przez aktualizację pakietów.
+- Pozostałe 11 CVE podlega indywidualnej, czasowej akceptacji.
+- Security Gate: 47 zaakceptowanych, 0 blokujących.
+- Testy regresyjne: 49/49 zaliczonych.
+
+### Pliki etapu 5
+
+- `requirements-security.txt` — wersje narzędzi.
+- `security.sh` — lokalna analiza bezpieczeństwa.
+- `.github/workflows/ci.yml` — integracja kontroli z CI.
+- `.github/trivy/risk-acceptance.json` — polityka akceptacji CVE.
+- `scripts/check-cve-policy.py` — bramka bezpieczeństwa.
+- `scripts/test-cve-policy.py` — testy bramki.
+- `scripts/check-cve-assumptions.sh` — weryfikacja założeń.
+- [Raport bezpieczeństwa](ETAP5_RAPORT_BEZPIECZENSTWA.md).
 
 ## Struktura repozytorium
 
@@ -274,5 +329,5 @@ requirements-dev.txt  zależności testowe
 package.json          zależności frontendu Tailwind CSS
 start.sh              uruchomienie aplikacji
 test.sh               uruchomienie testów
-.trivyignore.yaml     czasowe wyjątki CVE
+.trivyignore.yaml     brak aktywnych wyciszeń
 ```
